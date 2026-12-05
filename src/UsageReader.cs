@@ -85,7 +85,7 @@ namespace CodexUsageOverlay
                     local = factory();
                     lock (gate) { if (disposed || ticket != generation) { local.Dispose(); return; } connection = local; }
                     local.Notification += OnNotification;
-                    await local.RequestAsync("initialize", new { clientInfo = new { name = "codex_usage_overlay_windows", title = "Local Windows usage overlay", version = "1.0.0" } }, lifetime.Token).ConfigureAwait(false);
+                    await local.RequestAsync("initialize", new { clientInfo = new { name = "codex_usage_overlay_windows", title = "Local Windows usage overlay", version = AppInfo.Version } }, lifetime.Token).ConfigureAwait(false);
                     await local.InitializeNotification(lifetime.Token).ConfigureAwait(false);
                 }
                 SourceIdentity before = await Account(local).ConfigureAwait(false);
@@ -95,7 +95,7 @@ namespace CodexUsageOverlay
                     if (snapshot != null && snapshot.Source.SessionKey != before.SessionKey) { snapshot = null; state = DisplayState.Loading; }
                 }
                 verifying = false;
-                var quota = await local.RequestAsync("account/rateLimits/read", new { excludeResetCreditDetails = true }, lifetime.Token).ConfigureAwait(false);
+                var quota = await local.RequestAsync("account/rateLimits/read", new { excludeResetCreditDetails = false }, lifetime.Token).ConfigureAwait(false);
                 verifying = true;
                 SourceIdentity after = await Account(local).ConfigureAwait(false);
                 string quotaAccount = JsonValue.Text(JsonValue.Get(quota, "accountId"));
@@ -108,6 +108,11 @@ namespace CodexUsageOverlay
                     double delay = pollMs;
                     foreach (var w in new[] { snapshot.FiveHour, snapshot.Weekly }) if (w.ResetsAt.HasValue)
                     { double until = (w.ResetsAt.Value - DateTimeOffset.UtcNow).TotalMilliseconds; if (until > 0) delay = Math.Min(delay, until + 500); }
+                    if (snapshot.ResetCredits != null)
+                    {
+                        DateTimeOffset? expiry = snapshot.ResetCredits.NextExpiry(DateTimeOffset.UtcNow);
+                        if (expiry.HasValue) delay = Math.Min(delay, (expiry.Value - DateTimeOffset.UtcNow).TotalMilliseconds + 500);
+                    }
                     nextDue = Clock + Math.Max(20, delay);
                 }
             }

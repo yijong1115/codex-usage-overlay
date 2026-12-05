@@ -111,7 +111,7 @@ namespace CodexUsageOverlay
         {
             base.OnStartup(e); settings = SettingsStore.Load(project);
             overlay = new OverlayWindow(project); MainWindow = overlay;
-            detailPopups = new DetailsPopupController(CreateDetails);
+            detailPopups = new DetailsPopupController(CreateDetails, (popup, close) => new OutsideClickMonitor(popup, IsUsageTrigger, close));
             tray = new TrayController(); tracker = new WindowTracker(Dispatcher); reader = new UsageReader();
             usageDispatch = new UsageViewDispatcher(reader, action => { if (!shuttingDown && !Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(action); }, value => { if (!shuttingDown) { view = value; Render(); } });
             tracker.Changed += delegate { Render(); };
@@ -128,7 +128,7 @@ namespace CodexUsageOverlay
             };
             overlay.RepositionFinished += delegate { try { SettingsStore.Save(project, settings); } catch { tray.Notify("The position could not be saved. Check folder permissions."); } };
             tray.Details += delegate { ShowDetails(true); }; tray.Settings += OpenSettings; tray.Refresh += reader.RefreshNow;
-            tray.Reposition += Reposition; tray.Restore += delegate { settings.OffsetXDip = 6; settings.OffsetBottomDip = 54; try { SettingsStore.Save(project, settings); } catch { tray.Notify("The position could not be saved."); } Render(); };
+            tray.Reposition += Reposition; tray.Restore += delegate { settings.ResetPosition(); try { SettingsStore.Save(project, settings); } catch { tray.Notify("The position could not be saved."); } Render(); };
             tray.TogglePause += TogglePause; tray.Quit += Quit;
             tray.Uninstall += delegate
             {
@@ -214,6 +214,18 @@ namespace CodexUsageOverlay
         {
             if (overlay.Repositioning) return;
             BringTarget(); detailPopups.Toggle(five);
+        }
+        bool IsUsageTrigger(Point screenPoint)
+        {
+            if (overlay == null || !overlay.IsVisible) return false;
+            DependencyObject element = overlay.InputHitTest(overlay.PointFromScreen(screenPoint)) as DependencyObject;
+            while (element != null)
+            {
+                string id = System.Windows.Automation.AutomationProperties.GetAutomationId(element);
+                if (id == "FiveHourUsageButton" || id == "WeeklyUsageButton") return true;
+                element = element is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+            }
+            return false;
         }
         DetailsWindow CreateDetails(bool five)
         {

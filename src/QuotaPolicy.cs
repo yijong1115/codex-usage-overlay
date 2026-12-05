@@ -19,7 +19,8 @@ namespace CodexUsageOverlay
     {
         public static QuotaSnapshot Normalize(IDictionary<string, object> response, SourceIdentity source, long generation, DateTimeOffset checkedAt)
         {
-            var snapshot = new QuotaSnapshot { Source = source, Generation = generation, CheckedAt = checkedAt };
+            var snapshot = new QuotaSnapshot { Source = source, Generation = generation, CheckedAt = checkedAt,
+                ResetCredits = ResetCreditPolicy.Normalize(JsonValue.Get(response, "rateLimitResetCredits")) };
             var all = JsonValue.Dict(JsonValue.Get(response, "rateLimitsByLimitId"));
             var bucket = JsonValue.Dict(JsonValue.Get(all, "codex"));
             if (bucket == null)

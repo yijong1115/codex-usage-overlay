@@ -30,14 +30,15 @@ namespace CodexUsageOverlay.Tests
             var unknown = QuotaPolicy.Project(snapshot, DisplayState.SourceUnknown, snapshot.CheckedAt);
             Assert.True(!PresentationText.Details(unknown, true, snapshot.CheckedAt).Contains("83%"), "Unknown account leaked percentage");
         }
-        [Case("Presentation")] public static void MissingResetAndUnverifiedSourceAreExplicit()
+        [Case("Presentation")] public static void MissingResetCreditsStayUnknownWithoutExposingAccountLabels()
         {
             var snapshot = new QuotaSnapshot { Source = new SourceIdentity("a", "test@example.test"), CheckedAt = DateTimeOffset.UtcNow };
             snapshot.FiveHour.RemainingPercent = 83;
             var view = QuotaPolicy.Project(snapshot, DisplayState.Current, snapshot.CheckedAt);
             string text = PresentationText.Details(view, true, snapshot.CheckedAt);
             Assert.True(text.Contains("Reset time unavailable"), "Missing reset fabricated");
-            Assert.True(text.Contains("Local Codex account") && text.Contains("unverified"), "Source match overstated");
+            Assert.True(!text.Contains("test@example.test") && !text.Contains("Local Codex account"), "Removed account section remains in accessible details");
+            Assert.True(text.Contains("Unavailable"), "Missing reset-credit data was presented as a known count");
             snapshot.FiveHour.ResetsAt = snapshot.CheckedAt.AddSeconds(-1);
             Assert.True(PresentationText.Details(view, true, snapshot.CheckedAt).Contains("Awaiting confirmation"), "Reset assumed replenishment");
         }

@@ -21,6 +21,8 @@ namespace CodexUsageOverlay
         readonly StackPanel dimensions;
         readonly Image previewImage;
         readonly TextBlock previewSymbol;
+        readonly WindowBackdrop backdrop;
+        Palette appliedPalette;
         string imagePath, chosenName;
         bool saved, ready;
         public event Action<OverlaySettings> PreviewRequested, Saved;
@@ -31,9 +33,11 @@ namespace CodexUsageOverlay
             Title = "Usage Overlay Settings"; Width = 530; Height = 630; MinWidth = 490; MinHeight = 500;
             MaxHeight = Math.Max(440, SystemParameters.WorkArea.Height - 40); WindowStartupLocation = WindowStartupLocation.CenterScreen;
             WidgetAppearance.Install(this, Palette.Resolve(new OverlaySettings { Theme = settings.Theme }));
-            var layout = new Grid { Margin = new Thickness(24) };
+            var layout = new Grid();
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); layout.RowDefinitions.Add(new RowDefinition());
-            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); Content = layout;
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var frame = new Border { Padding = new Thickness(24), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(.8), Child = layout };
+            frame.SetResourceReference(Border.BackgroundProperty, "GlassSurface"); frame.SetResourceReference(Border.BorderBrushProperty, "GlassEdge"); Content = frame;
             var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
             heading.Children.Add(new TextBlock { Text = "Make it yours", FontSize = 25, FontWeight = FontWeights.SemiBold });
             heading.Children.Add(Hint("Choose a look, change your image, or move the card.")); layout.Children.Add(heading);
@@ -42,7 +46,7 @@ namespace CodexUsageOverlay
 
             var appearance = Page("Appearance");
             theme = Choice(appearance, "Card theme", new[] { "System", "Light", "Dark" }, settings.Theme);
-            theme.SelectionChanged += delegate { WidgetAppearance.Apply(this, Palette.Resolve(new OverlaySettings { Theme = (string)theme.SelectedItem })); };
+            theme.SelectionChanged += delegate { ApplyTheme(Palette.Resolve(new OverlaySettings { Theme = (string)theme.SelectedItem })); };
             appearance.Children.Add(Hint("System follows your Windows appearance."));
             preset = Choice(appearance, "Card size", new[] { "Slim", "Readable", "Custom" }, settings.SizePreset);
             dimensions = new StackPanel(); width = Field(dimensions, "Width", settings.WidthDip); height = Field(dimensions, "Height", settings.HeightDip); appearance.Children.Add(dimensions);
@@ -92,7 +96,11 @@ namespace CodexUsageOverlay
             var offsets = new StackPanel(); x = Field(offsets, "From left", settings.OffsetXDip); bottom = Field(offsets, "Gap from bottom", settings.OffsetBottomDip);
             position.Children.Add(new Expander { Header = "Fine-tune position", Content = offsets, Margin = new Thickness(0, 20, 0, 9) });
             position.Children.Add(Hint("Reset position brings the card back above your profile."));
-            reset.Click += delegate { x.Text = "6"; bottom.Text = "54"; Preview(); };
+            reset.Click += delegate
+            {
+                var defaultPosition = original.Copy(); defaultPosition.ResetPosition();
+                x.Text = defaultPosition.OffsetXDip.ToString(CultureInfo.InvariantCulture); bottom.Text = defaultPosition.OffsetBottomDip.ToString(CultureInfo.InvariantCulture); Preview();
+            };
 
             message = Hint("Save keeps your changes. Cancel restores the previous look."); message.Margin = new Thickness(0, 16, 0, 12); message.MaxHeight = 48;
             Grid.SetRow(message, 2); layout.Children.Add(message);
@@ -106,7 +114,16 @@ namespace CodexUsageOverlay
             startup.Click += delegate { try { StartupShortcut.SetEnabled(project, startup.IsChecked == true); } catch { Status("Startup could not be changed. Check the existing shortcut or folder permissions.", true); } UpdateStartup(); };
             Closed += delegate { if (!saved && PreviewRequested != null) PreviewRequested(original.Copy()); };
             ready = true; UpdateSize(); UpdateImage(); UpdateStartup(); SelectSection(section);
+            backdrop = WindowBackdrop.Attach(this, delegate { ApplyTheme(Palette.Resolve(new OverlaySettings { Theme = (string)theme.SelectedItem })); });
+            ApplyTheme(Palette.Resolve(new OverlaySettings { Theme = settings.Theme }));
         }
+        void ApplyTheme(Palette colors)
+        {
+            appliedPalette = colors; WidgetAppearance.Apply(this, colors);
+            if (backdrop != null) backdrop.Apply(colors.Dark, colors.Background);
+            PaintSurface();
+        }
+        void PaintSurface() { if (appliedPalette != null) Resources["GlassSurface"] = appliedPalette.WindowSurface(backdrop != null && backdrop.IsActive); }
         public void SelectSection(string section) { foreach (TabItem tab in tabs.Items) if ((string)tab.Tag == section) { tabs.SelectedItem = tab; return; } tabs.SelectedIndex = 0; }
         void UpdateSize()
         {

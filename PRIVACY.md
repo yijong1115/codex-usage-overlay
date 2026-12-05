@@ -4,9 +4,13 @@
 
 The widget invokes the official Codex CLI already installed for the current Windows user. Its private stdio connection permits initialization, `account/read` and `account/rateLimits/read`. It does not invoke model/inference, chat-history, login or logout methods. The official process manages its own existing sign-in and network requests; the widget does not read credential files directly.
 
-Account email, workspace label, stable routing identifiers and quota snapshots are held in memory. The email/workspace appear locally in usage details so you can check the source. They are not written into widget settings, uploaded to this repository or included in the portable download. Account/workspace identity is checked before and after each accepted quota read. The selected desktop UI account cannot be independently certified.
+Account email, workspace label, stable routing identifiers, quota snapshots and reset availability/expiry metadata are held in memory. Account labels are not displayed in the usage popup. They are not written into widget settings, uploaded to this repository or included in the portable download. Account/workspace identity is checked before and after each accepted quota read. The selected desktop UI account cannot be independently certified. The widget reads reset availability and expiry dates; it does not redeem resets.
 
 Native Windows APIs inspect window/process/package identity, window bounds, visibility and foreground state to attach the card. There is no Codex debugger connection, webpage injection or network listener.
+
+Glass appearance uses the Windows desktop compositor and reads the local theme, transparency and high-contrast preferences. It does not take screen captures or sample desktop pixels. Effects fall back to solid surfaces when Windows does not provide the backdrop.
+
+While usage details are open, a temporary Windows mouse listener checks button presses against the popup and ring bounds so an outside click can close the popup. Input continues to the destination, is not recorded or transmitted, and the listener is removed when the details close.
 
 ## Files on your computer
 

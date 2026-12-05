@@ -17,18 +17,21 @@ namespace CodexUsageOverlay
             window.FontFamily = Font; window.FontSize = 13;
             window.UseLayoutRounding = true; window.SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(window, TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(window, TextRenderingMode.Grayscale);
             window.Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Parse(Styles));
             Apply(window, palette);
         }
         public static void Apply(Window window, Palette palette)
         {
             window.Resources["Ink"] = palette.Text; window.Resources["Muted"] = palette.Muted;
-            window.Resources["Surface"] = palette.Surface; window.Resources["Outline"] = palette.Outline;
+            window.Resources["Surface"] = palette.Surface; window.Resources["Outline"] = palette.ControlOutline;
             window.Resources["Hover"] = palette.Hover; window.Resources["Accent"] = palette.Accent;
+            window.Resources["Inset"] = palette.Inset; window.Resources["GlassEdge"] = palette.Outline;
+            window.Resources["GlassSurface"] = palette.WindowSurface(false);
             window.Resources["AccentInk"] = SystemParameters.HighContrast ? SystemColors.HighlightTextBrush : Brushes.White;
             window.Resources["Error"] = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : Palette.Color(palette.Dark ? "#FF9696" : "#B42332");
             window.Foreground = palette.Text;
-            window.Background = SystemParameters.HighContrast ? SystemColors.WindowBrush : Palette.Color(palette.Dark ? "#202124" : "#F5F5F7");
+            window.Background = palette.Background;
         }
         const string Styles = @"
 <ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
@@ -57,8 +60,8 @@ namespace CodexUsageOverlay
         <ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center' RecognizesAccessKey='True'/>
       </Border>
       <ControlTemplate.Triggers>
-        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Chrome' Property='Opacity' Value='0.9'/></Trigger>
-        <Trigger Property='IsPressed' Value='True'><Setter TargetName='Chrome' Property='Opacity' Value='0.8'/></Trigger>
+        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Chrome' Property='Opacity' Value='0.96'/></Trigger>
+        <Trigger Property='IsPressed' Value='True'><Setter TargetName='Chrome' Property='Opacity' Value='0.92'/></Trigger>
         <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Chrome' Property='BorderBrush' Value='{DynamicResource Ink}'/></Trigger>
         <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Chrome' Property='Opacity' Value='0.45'/></Trigger>
       </ControlTemplate.Triggers>
@@ -112,7 +115,7 @@ namespace CodexUsageOverlay
     <Setter Property='Background' Value='{DynamicResource Surface}'/><Setter Property='BorderBrush' Value='{DynamicResource Outline}'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='{x:Type TabControl}'>
       <DockPanel>
-        <Border DockPanel.Dock='Top' Background='{DynamicResource Hover}' CornerRadius='11' Padding='3' Margin='0,0,0,14'><TabPanel IsItemsHost='True'/></Border>
+        <Border DockPanel.Dock='Top' Background='{DynamicResource Inset}' BorderBrush='{DynamicResource Outline}' BorderThickness='0.65' CornerRadius='12' Padding='3' Margin='0,0,0,14'><TabPanel IsItemsHost='True'/></Border>
         <Border Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1' CornerRadius='14' Padding='{TemplateBinding Padding}'>
           <ContentPresenter x:Name='PART_SelectedContentHost' ContentSource='SelectedContent'/>
         </Border>

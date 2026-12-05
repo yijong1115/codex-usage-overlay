@@ -14,8 +14,8 @@ namespace CodexUsageOverlay
 {
     public sealed class Palette
     {
-        public Brush Background, Text, Muted, Track, Five, Week, Surface, Outline, Hover, Accent;
-        public bool Dark;
+        public Brush Background, Text, Muted, Track, Five, Week, Surface, Outline, Hover, Accent, Glass, SolidGlass, Inset, ControlOutline;
+        public bool Dark, CustomBackground;
         static string previousKey;
         static Palette previous;
         public static Palette Resolve(OverlaySettings settings)
@@ -27,21 +27,31 @@ namespace CodexUsageOverlay
             }
             string key = dark + "|" + settings.BackgroundColor + "|" + settings.TextColor + "|" + settings.FiveHourColor + "|" + settings.WeeklyColor + "|" + SystemParameters.HighContrast + "|" + SystemColors.WindowColor + "|" + SystemColors.WindowTextColor;
             if (key == previousKey) return previous;
-            var palette = new Palette { Dark = dark,
-                Background = Color(settings.BackgroundColor == "Auto" ? dark ? "#F02C2C2E" : "#EEF9FAFC" : settings.BackgroundColor),
-                Text = Color(settings.TextColor == "Auto" ? dark ? "#F5F5F7" : "#242428" : settings.TextColor),
-                Muted = Color(dark ? "#B9B9C1" : "#62646D"), Track = Color(dark ? "#30FFFFFF" : "#1C000000"),
-                Surface = Color(dark ? "#303034" : "#FFFFFF"), Outline = Color(dark ? "#38FFFFFF" : "#22000000"),
-                Hover = Color(dark ? "#3C3C42" : "#E9EBF0"), Accent = Color(dark ? "#286FD6" : "#0066CC"),
+            var palette = new Palette { Dark = dark, CustomBackground = settings.BackgroundColor != "Auto",
+                Background = Color(settings.BackgroundColor == "Auto" ? dark ? "#20242B" : "#F8FAFF" : settings.BackgroundColor),
+                Text = Color(settings.TextColor == "Auto" ? dark ? "#F5F7FA" : "#1D2230" : settings.TextColor),
+                Muted = Color(dark ? "#C5CCD8" : "#3E495C"), Track = Color(dark ? "#28FFFFFF" : "#1A27344B"),
+                Surface = Color(dark ? "#F0323741" : "#F0FFFFFF"), ControlOutline = Color(dark ? "#28FFFFFF" : "#182B3A54"),
+                Outline = Gradient(dark ? "#65FFFFFF" : "#E6FFFFFF", dark ? "#18FFFFFF" : "#403A4960"),
+                Hover = Color(dark ? "#10FFFFFF" : "#162B4D78"), Accent = Color("#0066CC"),
+                Inset = Color(dark ? "#80313742" : "#A8FFFFFF"),
+                Glass = Gradient(dark ? "#E0262B34" : "#DBFFFFFF", dark ? "#E020242B" : "#D1F8FAFF"),
+                SolidGlass = Gradient(dark ? "#2A2F39" : "#FFFFFF", dark ? "#20242B" : "#F0F4FB"),
                 Five = Color(settings.FiveHourColor), Week = Color(settings.WeeklyColor) };
             if (SystemParameters.HighContrast)
             {
                 palette.Background = palette.Surface = SystemColors.WindowBrush; palette.Text = palette.Muted = SystemColors.WindowTextBrush;
-                palette.Track = palette.Outline = SystemColors.WindowTextBrush; palette.Accent = SystemColors.HighlightBrush; palette.Hover = SystemColors.ControlBrush;
+                palette.Track = palette.Outline = palette.ControlOutline = SystemColors.WindowTextBrush; palette.Accent = SystemColors.HighlightBrush; palette.Hover = palette.Inset = SystemColors.ControlBrush;
+                palette.Glass = palette.SolidGlass = SystemColors.WindowBrush;
             }
             previousKey = key; previous = palette; return palette;
         }
         public static Brush Color(string value) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value)); b.Freeze(); return b; }
+        static Brush Gradient(string top, string bottom)
+        {
+            var brush = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(top), (Color)ColorConverter.ConvertFromString(bottom), new Point(0, 0), new Point(.35, 1)); brush.Freeze(); return brush;
+        }
+        public Brush WindowSurface(bool blurred) { return CustomBackground ? Background : blurred ? Glass : SolidGlass; }
     }
     public sealed class QuotaRing : FrameworkElement
     {
@@ -76,6 +86,7 @@ namespace CodexUsageOverlay
         readonly TextBlock symbol, fiveLabel, weekLabel;
         readonly QuotaRing five, week;
         readonly string project;
+        readonly WindowBackdrop backdrop;
         string imageKey;
         Palette appliedPalette;
         string fiveStroke, weekStroke;
@@ -95,6 +106,7 @@ namespace CodexUsageOverlay
             AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false; ShowActivated = false;
             Width = 44; Height = 152; UseLayoutRounding = true; SnapsToDevicePixels = true; FontFamily = WidgetAppearance.Font;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
             var stack = new StackPanel { Width = 44, Height = 152, VerticalAlignment = VerticalAlignment.Center };
             image = new Image { Width = 44, Height = 30, Stretch = Stretch.Uniform, IsHitTestVisible = false };
             symbol = new TextBlock { Text = "✦", FontSize = 19, HorizontalAlignment = HorizontalAlignment.Center, Height = 28, Visibility = Visibility.Collapsed };
@@ -105,7 +117,7 @@ namespace CodexUsageOverlay
             stack.Children.Add(imageButton);
             five = new QuotaRing(); week = new QuotaRing();
             fiveLabel = AddQuota(stack, five, "5h", true); weekLabel = AddQuota(stack, week, "Week", false);
-            border = new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(.75), Child = new Viewbox { Stretch = Stretch.Uniform, Child = stack } };
+            border = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(.8), Child = new Viewbox { Stretch = Stretch.Uniform, Child = stack } };
             Content = border;
             ContextMenu = new ContextMenu();
             AddMenu("Settings…", delegate { if (SettingsRequested != null) SettingsRequested(); });
@@ -119,6 +131,12 @@ namespace CodexUsageOverlay
                 NativeMethods.SetWindowLongPtr(handle, -20, new IntPtr(NativeMethods.GetWindowLongPtr(handle, -20).ToInt64() | 0x80 | 0x08000000));
             };
             PreviewMouseLeftButtonDown += OnDown; PreviewMouseMove += OnMove; PreviewMouseLeftButtonUp += OnUp;
+            backdrop = WindowBackdrop.Attach(this, delegate { if (appliedPalette != null) PaintSurface(appliedPalette); });
+        }
+        void PaintSurface(Palette colors)
+        {
+            border.Background = colors.WindowSurface(backdrop != null && backdrop.IsActive); border.BorderBrush = colors.Outline;
+            border.CornerRadius = new CornerRadius(AllowsTransparency ? 18 : 8);
         }
         TextBlock AddQuota(StackPanel stack, QuotaRing ring, string name, bool primary)
         {
@@ -175,7 +193,7 @@ namespace CodexUsageOverlay
             var colors = Palette.Resolve(settings); bool paletteChanged = colors != appliedPalette;
             if (paletteChanged)
             {
-                appliedPalette = colors; border.Background = colors.Background; border.BorderBrush = colors.Outline;
+                appliedPalette = colors; backdrop.Apply(colors.Dark, colors.Background, !colors.CustomBackground); PaintSurface(colors);
                 fiveLabel.Foreground = weekLabel.Foreground = symbol.Foreground = colors.Muted;
                 Resources["Hover"] = colors.Hover; Resources["Accent"] = colors.Accent;
                 five.Track = week.Track = colors.Track; five.Ink = week.Ink = colors.Text;

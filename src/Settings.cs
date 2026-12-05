@@ -9,6 +9,8 @@ namespace CodexUsageOverlay
 {
     public sealed class OverlaySettings
     {
+        public const double DefaultOffsetXDip = 6.4;
+        public const double DefaultOffsetBottomDip = 146.4;
         public string Theme { get; set; }
         public string FiveHourColor { get; set; }
         public string WeeklyColor { get; set; }
@@ -30,10 +32,11 @@ namespace CodexUsageOverlay
             Theme = "System"; FiveHourColor = "#15875E"; WeeklyColor = "#376CC5";
             AutomaticRingColours = true; HighRemainingColor = "#15875E"; MediumRemainingColor = "#D1A000"; LowRemainingColor = "#D94B47";
             BackgroundColor = "Auto"; TextColor = "Auto"; SizePreset = "Slim";
-            WidthDip = 44; HeightDip = 152; OffsetXDip = 6; OffsetBottomDip = 54;
+            WidthDip = 44; HeightDip = 152; ResetPosition();
             ImageMode = "Cat"; ImagePath = "";
         }
         public OverlaySettings Copy() { return (OverlaySettings)MemberwiseClone(); }
+        public void ResetPosition() { OffsetXDip = DefaultOffsetXDip; OffsetBottomDip = DefaultOffsetBottomDip; }
     }
     public static class SettingsStore
     {

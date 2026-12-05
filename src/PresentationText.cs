@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace CodexUsageOverlay
@@ -33,9 +34,49 @@ namespace CodexUsageOverlay
                 else text.Append("Reset time unavailable\n");
                 text.Append("Last check: ").Append(snapshot.CheckedAt.ToLocalTime().ToString("h:mm:ss tt", CultureInfo.CurrentCulture));
                 text.Append(" · ").Append(Math.Max(0, (int)(now - snapshot.CheckedAt).TotalSeconds)).Append("s ago\n\n");
-                text.Append("Local Codex account\n").Append(snapshot.Source.LocalLabel).Append("\nDesktop account match: unverified");
             }
-            else text.Append("Open Codex or use Refresh now.\nLocal Codex account is unverified.");
+            else text.Append("Open Codex or use Refresh now.\n");
+            text.Append("Usage limit resets\n").Append(ResetCreditsCount(view, now)).Append("\n").Append(ResetCreditsExpiry(view, now));
+            return text.ToString();
+        }
+        static ResetCreditsSummary CurrentCredits(QuotaView view, DateTimeOffset now)
+        {
+            var snapshot = view == null ? null : view.Current;
+            return snapshot == null || (now - snapshot.CheckedAt).TotalSeconds >= 150 ? null : snapshot.ResetCredits;
+        }
+        public static string ResetCreditsCount(QuotaView view, DateTimeOffset now)
+        {
+            var credits = CurrentCredits(view, now);
+            long? count = credits == null ? null : credits.AvailableCountAt(now);
+            return count.HasValue ? count.Value.ToString(CultureInfo.CurrentCulture) + " available" : "Unavailable";
+        }
+        internal static ResetCredit[] ResetCreditEntries(QuotaView view, DateTimeOffset now)
+        {
+            var credits = CurrentCredits(view, now);
+            long? count = credits == null ? null : credits.AvailableCountAt(now);
+            if (!count.HasValue || count.Value <= 0) return null;
+            var rows = credits.AvailableCreditsAt(now);
+            return rows == null ? null : rows.OrderBy(c => c.ExpiryKnown && c.ExpiresAt.HasValue ? c.ExpiresAt.Value : DateTimeOffset.MaxValue).Take(5).ToArray();
+        }
+        public static string ResetCreditsExpiry(QuotaView view, DateTimeOffset now)
+        {
+            var credits = CurrentCredits(view, now);
+            if (credits == null || !credits.AvailableCount.HasValue) return "Refresh to check available resets.";
+            long? count = credits.AvailableCountAt(now);
+            if (!count.HasValue) return "A reset expiry has passed. Refresh to check availability.";
+            if (count.Value == 0) return "No usage resets available.";
+            var rows = credits.AvailableCreditsAt(now);
+            if (rows == null || rows.Length == 0) return "Expiry dates unavailable.";
+            var text = new StringBuilder();
+            var ordered = ResetCreditEntries(view, now);
+            foreach (var credit in ordered)
+            {
+                if (text.Length > 0) text.Append("\n");
+                if (!credit.ExpiryKnown) text.Append("Expiry unavailable");
+                else if (!credit.ExpiresAt.HasValue) text.Append("No expiry");
+                else text.Append("Expires ").Append(credit.ExpiresAt.Value.ToLocalTime().ToString("d MMM yyyy, h:mm tt", CultureInfo.CurrentCulture)).Append(" (local)");
+            }
+            if (count.Value > ordered.Length) text.Append("\nMore reset details in Codex.");
             return text.ToString();
         }
     }

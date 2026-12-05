@@ -39,6 +39,11 @@ namespace CodexUsageOverlay.Tests
             DateTimeOffset now = DateTimeOffset.Now;
             var snapshot = new QuotaSnapshot { Source = new SourceIdentity("sample", "you@example.com"), CheckedAt = now.AddSeconds(-28) };
             snapshot.FiveHour.RemainingPercent = 83; snapshot.FiveHour.ResetsAt = now.AddMinutes(144);
+            snapshot.ResetCredits = new ResetCreditsSummary { AvailableCount = 3, Credits = new[] {
+                new ResetCredit { ExpiryKnown = true, ExpiresAt = now.AddDays(2) },
+                new ResetCredit { ExpiryKnown = true, ExpiresAt = now.AddDays(26) },
+                new ResetCredit { ExpiryKnown = true, ExpiresAt = now.AddDays(27) }
+            } };
             var window = new DetailsWindow(true); window.Apply(QuotaPolicy.Project(snapshot, DisplayState.Current, now), new OverlaySettings { Theme = theme }, now);
             var surface = (FrameworkElement)window.Content; surface.Measure(new Size(310, 480));
             double height = Math.Ceiling(surface.DesiredSize.Height); surface.Arrange(new Rect(0, 0, 310, height)); surface.UpdateLayout();

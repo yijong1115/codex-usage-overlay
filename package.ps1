@@ -1,4 +1,4 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '1.0.0')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '1.1.0')
 $ErrorActionPreference = 'Stop'
 
 # Build and test before assembling a new, empty directory from known files.
@@ -13,7 +13,7 @@ $zipPath = Join-Path $artifactRoot ('CodexUsageOverlay-' + $Version + '-windows-
 if (Test-Path -LiteralPath $zipPath) { throw 'That package already exists. Use a new version or move the existing package first.' }
 $stagingRoot = Join-Path $artifactRoot ('stage-' + [Guid]::NewGuid().ToString('N'))
 $packageRoot = Join-Path $stagingRoot 'CodexUsageOverlay'
-$files = @('out\CodexUsageOverlay.exe', 'out\CodexUsageOverlay.exe.config', 'assets\sleeping-cat.png', 'README.md', 'PRIVACY.md', 'LICENSE', 'Start.cmd', 'docs\TESTING.md', 'docs\preview.png')
+$files = @('out\CodexUsageOverlay.exe', 'out\CodexUsageOverlay.exe.config', 'assets\sleeping-cat.png', 'README.md', 'PRIVACY.md', 'LICENSE', 'Start.cmd', 'docs\TESTING.md', 'docs\preview.png', 'docs\settings.png', 'docs\usage-details.png')
 foreach ($relativePath in $files) {
     $sourcePath = Join-Path $PSScriptRoot $relativePath
     if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw ('Missing runtime file: ' + $relativePath) }

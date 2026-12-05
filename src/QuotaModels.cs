@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace CodexUsageOverlay
 {
@@ -23,7 +24,45 @@ namespace CodexUsageOverlay
         public SourceIdentity Source;
         public QuotaWindow FiveHour = new QuotaWindow(300);
         public QuotaWindow Weekly = new QuotaWindow(10080);
+        public ResetCreditsSummary ResetCredits;
         public DateTimeOffset CheckedAt;
+    }
+    public sealed class ResetCredit
+    {
+        public DateTimeOffset? GrantedAt;
+        public DateTimeOffset? ExpiresAt;
+        public bool ExpiryKnown;
+        public string Title;
+    }
+    public sealed class ResetCreditsSummary
+    {
+        public long? AvailableCount;
+        // Null means the server supplied a count without detail rows. Rows may be capped.
+        public ResetCredit[] Credits;
+        public long? AvailableCountAt(DateTimeOffset now)
+        {
+            if (AvailableCount == 0) return 0;
+            if (Credits != null) foreach (var credit in Credits)
+                if (credit != null && credit.ExpiryKnown && credit.ExpiresAt.HasValue && credit.ExpiresAt.Value <= now) return null;
+            return AvailableCount;
+        }
+        public ResetCredit[] AvailableCreditsAt(DateTimeOffset now)
+        {
+            if (AvailableCount == 0) return new ResetCredit[0];
+            if (Credits == null) return null;
+            var available = new List<ResetCredit>();
+            foreach (var credit in Credits)
+                if (credit != null && (!credit.ExpiryKnown || !credit.ExpiresAt.HasValue || credit.ExpiresAt.Value > now)) available.Add(credit);
+            return available.ToArray();
+        }
+        public DateTimeOffset? NextExpiry(DateTimeOffset now)
+        {
+            if (AvailableCount == 0) return null;
+            DateTimeOffset? next = null;
+            if (Credits != null) foreach (var credit in Credits)
+                if (credit != null && credit.ExpiryKnown && credit.ExpiresAt.HasValue && credit.ExpiresAt.Value > now && (!next.HasValue || credit.ExpiresAt.Value < next.Value)) next = credit.ExpiresAt;
+            return next;
+        }
     }
     public enum DisplayState { Loading, Current, Retry, Stale, Unavailable, SignInNeeded, SourceUnknown }
     public sealed class QuotaView
