@@ -8,9 +8,11 @@ Account email, workspace label, stable routing identifiers, quota snapshots and 
 
 Native Windows APIs inspect window/process/package identity, window bounds, visibility and foreground state to attach the card. There is no Codex debugger connection, webpage injection or network listener.
 
-Glass appearance uses the Windows desktop compositor and reads the local theme, transparency and high-contrast preferences. It does not take screen captures or sample desktop pixels. Effects fall back to solid surfaces when Windows does not provide the backdrop.
+The title-bar widget uses a translucent fill. Settings and usage details can use the Windows desktop compositor for blur. The widget reads the local theme, transparency and high-contrast preferences. It does not take screen captures or sample desktop pixels. Solid fills are available when transparency is disabled.
 
-While usage details are open, a temporary Windows mouse listener checks button presses against the popup and ring bounds so an outside click can close the popup. Input continues to the destination, is not recorded or transmitted, and the listener is removed when the details close.
+The miniature in Settings uses fixed example percentages and the selected local image. It does not request additional account information. Public screenshots use the bundled cat with synthetic usage and reset information.
+
+While usage details are open, a temporary Windows mouse listener checks button presses against the popup and the rings or compact mascot so an outside click can close the popup. Input continues to the destination. The widget does not record or transmit clicks and removes the listener when the details close.
 
 ## Files on your computer
 

@@ -11,52 +11,58 @@ namespace CodexUsageOverlay
 {
     public sealed class DetailsWindow : Window
     {
-        readonly TextBlock remaining, status, warning, reset, resetDate, checkedAt, creditsCount, expiryCaption;
-        readonly Border border, resetCard, statusBadge, countBadge, creditsCard;
+        readonly TextBlock status, warning, checkedAt, creditsCount;
+        readonly Border border, allowances, countBadge;
+        readonly AllowanceRow five, weekly;
         readonly StackPanel creditsRows;
         readonly WindowBackdrop backdrop;
         Palette appliedPalette;
         string expiryKey;
         public readonly bool FiveHour;
-        public DetailsWindow(bool fiveHour)
+        public event Action SettingsRequested;
+        public DetailsWindow(bool fiveHour, bool overview = false)
         {
             FiveHour = fiveHour; Title = "Codex usage details";
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = true;
-            SizeToContent = SizeToContent.Height; Width = 310; MaxHeight = 480;
+            SizeToContent = SizeToContent.Height; Width = 332; MaxHeight = 520;
             FontFamily = WidgetAppearance.Font; FontSize = 12; UseLayoutRounding = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
             TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
             var body = new StackPanel();
             var heading = Columns();
-            var title = Label(fiveHour ? "Five-hour allowance" : "Weekly allowance", 13, FontWeights.SemiBold);
+            var title = Label("Usage remaining", 16, FontWeights.SemiBold);
             title.VerticalAlignment = VerticalAlignment.Center; heading.Children.Add(title);
-            status = Label("Checking", 10.5, FontWeights.Medium, "DetailsStatus");
-            statusBadge = Badge(status); Grid.SetColumn(statusBadge, 1); heading.Children.Add(statusBadge); body.Children.Add(heading);
-
-            var usage = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 16) };
-            remaining = Label("—", 38, FontWeights.SemiBold, "DetailsRemaining");
-            Typography.SetNumeralAlignment(remaining, FontNumeralAlignment.Tabular); usage.Children.Add(remaining);
-            var suffix = Muted("remaining", 12); suffix.VerticalAlignment = VerticalAlignment.Bottom; suffix.Margin = new Thickness(8, 0, 0, 8); usage.Children.Add(suffix); body.Children.Add(usage);
-            warning = Muted("", 11); warning.Visibility = Visibility.Collapsed; warning.Margin = new Thickness(0, 0, 0, 12);
+            var actions = new StackPanel { Orientation = Orientation.Horizontal };
+            actions.Children.Add(IconButton("\uE713", "DetailsSettings", "Image settings", delegate { if (SettingsRequested != null) SettingsRequested(); }));
+            actions.Children.Add(IconButton("\uE711", "DetailsClose", "Close usage details", Close));
+            Grid.SetColumn(actions, 1); heading.Children.Add(actions);
+            heading.Margin = new Thickness(4, 0, 0, 9); body.Children.Add(heading);
+            status = Label("Checking", 12, FontWeights.SemiBold, "DetailsStatus");
+            body.Children.Add(status);
+            warning = Muted("", 12); warning.Visibility = Visibility.Collapsed; warning.Margin = new Thickness(0, 2, 0, 10);
             System.Windows.Automation.AutomationProperties.SetAutomationId(warning, "DetailsStatusMessage"); body.Children.Add(warning);
 
-            var resetBody = new StackPanel(); resetBody.Children.Add(Muted("Next allowance reset", 11));
-            reset = Label("Checking…", 16, FontWeights.SemiBold, "DetailsReset"); reset.Margin = new Thickness(0, 4, 0, 5); resetBody.Children.Add(reset);
-            resetDate = Muted("", 11); resetBody.Children.Add(resetDate);
-            resetCard = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(13, 11, 13, 11), BorderThickness = new Thickness(.65), Child = resetBody }; body.Children.Add(resetCard);
+            var rows = new StackPanel();
+            five = new AllowanceRow(true, !overview && fiveHour);
+            weekly = new AllowanceRow(false, !overview && !fiveHour);
+            rows.Children.Add(five.Surface);
+            var separator = new Border { Height = 1 }; separator.SetResourceReference(Border.BackgroundProperty, "Line");
+            rows.Children.Add(separator); rows.Children.Add(weekly.Surface);
+            allowances = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Child = rows };
+            body.Children.Add(allowances);
 
-            var creditsHeading = Columns(); creditsHeading.Margin = new Thickness(0, 18, 0, 7);
-            var creditsTitle = Label("Usage resets", 12, FontWeights.SemiBold); creditsTitle.VerticalAlignment = VerticalAlignment.Center; creditsHeading.Children.Add(creditsTitle);
+            var creditsHeading = Columns(); creditsHeading.Margin = new Thickness(4, 12, 4, 3);
+            var creditsTitle = Label("Usage resets", 14, FontWeights.SemiBold); creditsTitle.VerticalAlignment = VerticalAlignment.Center; creditsHeading.Children.Add(creditsTitle);
             creditsCount = Label("Unavailable", 11, FontWeights.SemiBold, "DetailsResetCreditsCount");
             countBadge = Badge(creditsCount); Grid.SetColumn(countBadge, 1); creditsHeading.Children.Add(countBadge); body.Children.Add(creditsHeading);
-            expiryCaption = Muted("Expiry dates · Local time", 10.5); expiryCaption.Margin = new Thickness(0, 0, 0, 7); body.Children.Add(expiryCaption);
             creditsRows = new StackPanel(); System.Windows.Automation.AutomationProperties.SetAutomationId(creditsRows, "DetailsResetCreditsExpiry");
-            creditsCard = new Border { CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(.65), Padding = new Thickness(12, 1, 12, 1), Child = creditsRows }; body.Children.Add(creditsCard);
+            creditsRows.Margin = new Thickness(4, 0, 4, 0); body.Children.Add(creditsRows);
 
-            var divider = new Border { Height = .65, Margin = new Thickness(0, 15, 0, 10) }; divider.SetResourceReference(Border.BackgroundProperty, "Line"); body.Children.Add(divider);
-            checkedAt = Muted("", 10.5); body.Children.Add(checkedAt);
-            var footer = Muted("Click outside or press Esc to close", 10.5); footer.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(footer);
-            border = new Border { BorderThickness = new Thickness(.8), CornerRadius = new CornerRadius(20), Padding = new Thickness(18), Child = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };
+            var divider = new Border { Height = 1, Margin = new Thickness(4, 9, 4, 9) }; divider.SetResourceReference(Border.BackgroundProperty, "Line"); body.Children.Add(divider);
+            var footer = Columns(); footer.Margin = new Thickness(4, 0, 4, 0);
+            checkedAt = Muted("", 12); footer.Children.Add(checkedAt);
+            var zone = Muted("Local time", 12); Grid.SetColumn(zone, 1); footer.Children.Add(zone); body.Children.Add(footer);
+            border = new Border { BorderThickness = new Thickness(.8), CornerRadius = new CornerRadius(20), Padding = new Thickness(14, 12, 14, 13), Child = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled } };
             Content = border; Background = Brushes.Transparent; AllowsTransparency = true;
             KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); };
             SourceInitialized += delegate
@@ -65,6 +71,68 @@ namespace CodexUsageOverlay
                 NativeMethods.SetWindowLongPtr(h, -20, new IntPtr(NativeMethods.GetWindowLongPtr(h, -20).ToInt64() | 0x80));
             };
             backdrop = WindowBackdrop.Attach(this, delegate { if (appliedPalette != null) PaintSurface(appliedPalette); });
+        }
+        static Button IconButton(string glyph, string id, string label, Action click)
+        {
+            var icon = Muted(glyph, 15);
+            icon.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+            var button = OverlayWindow.SurfaceButton(icon, id, label);
+            button.Height = 32; button.Width = 34;
+            button.Click += delegate { click(); };
+            return button;
+        }
+        sealed class AllowanceRow
+        {
+            public readonly Border Surface;
+            readonly QuotaRing ring;
+            readonly TextBlock remaining, reset, date;
+            readonly bool primary, selected;
+            Brush lastStroke;
+            public AllowanceRow(bool fiveHour, bool highlight)
+            {
+                primary = fiveHour; selected = highlight;
+                string prefix = primary ? "Details" : "DetailsWeekly";
+                var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); grid.ColumnDefinitions.Add(new ColumnDefinition());
+                ring = new QuotaRing { Width = 39, Height = 39, DrawValue = false, Margin = new Thickness(0, 0, 12, 0) };
+                grid.Children.Add(ring);
+                var info = new StackPanel(); Grid.SetColumn(info, 1); grid.Children.Add(info);
+                var heading = Columns();
+                var name = Label(primary ? "Five-hour" : "Weekly", 14, FontWeights.SemiBold);
+                name.VerticalAlignment = VerticalAlignment.Center; heading.Children.Add(name);
+                remaining = Label("—", 23, FontWeights.SemiBold, prefix + "Remaining");
+                Typography.SetNumeralAlignment(remaining, FontNumeralAlignment.Tabular);
+                Grid.SetColumn(remaining, 1); heading.Children.Add(remaining); info.Children.Add(heading);
+                reset = Label("", 13, FontWeights.Normal, prefix + "Reset"); info.Children.Add(reset);
+                date = Muted("", 12); date.Margin = new Thickness(0, 1, 0, 0); info.Children.Add(date);
+                Surface = new Border { Child = grid, Padding = new Thickness(12, 9, 12, 10),
+                    CornerRadius = primary ? new CornerRadius(13, 13, 0, 0) : new CornerRadius(0, 0, 13, 13) };
+            }
+            public void Apply(QuotaView view, OverlaySettings settings, Palette colors, DateTimeOffset now)
+            {
+                ring.Update(view, settings, colors, primary);
+                if (selected && lastStroke != ring.Stroke)
+                {
+                    lastStroke = ring.Stroke;
+                    Surface.Background = SystemParameters.HighContrast ? Brushes.Transparent :
+                        new SolidColorBrush(((SolidColorBrush)ring.Stroke).Color) { Opacity = .06 };
+                }
+                remaining.Text = PresentationText.Percent(view, primary);
+                var snapshot = view == null ? null : view.Current;
+                var window = snapshot == null ? null : primary ? snapshot.FiveHour : snapshot.Weekly;
+                if (window == null || !window.ResetsAt.HasValue)
+                {
+                    reset.Text = "Reset time unavailable"; date.Text = "";
+                    if (view != null && view.LastKnown != null)
+                    {
+                        var previous = primary ? view.LastKnown.FiveHour : view.LastKnown.Weekly;
+                        if (previous.RemainingPercent.HasValue) date.Text = "Last known " + Math.Round(previous.RemainingPercent.Value, MidpointRounding.AwayFromZero) + "% remaining";
+                    }
+                    return;
+                }
+                DateTimeOffset instant = window.ResetsAt.Value;
+                reset.Text = instant > now ? "Resets in " + PresentationText.Countdown(instant - now) : "Awaiting confirmation";
+                date.Text = instant.ToLocalTime().ToString("ddd d MMM yyyy, h:mm tt", CultureInfo.CurrentCulture);
+            }
         }
         static Grid Columns()
         {
@@ -83,9 +151,8 @@ namespace CodexUsageOverlay
         {
             border.Background = colors.WindowSurface(backdrop != null && backdrop.IsActive); border.BorderBrush = colors.Outline;
             border.CornerRadius = new CornerRadius(AllowsTransparency ? 20 : 8);
-            resetCard.Background = colors.Inset; resetCard.BorderBrush = colors.ControlOutline;
-            statusBadge.Background = countBadge.Background = creditsCard.Background = colors.Surface;
-            statusBadge.BorderBrush = countBadge.BorderBrush = creditsCard.BorderBrush = colors.ControlOutline;
+            allowances.Background = colors.Inset; allowances.BorderBrush = colors.ControlOutline;
+            countBadge.Background = colors.Hover; countBadge.BorderBrush = colors.ControlOutline;
         }
         public void AnimateFrom(Point origin) { WidgetMotion.Enter(border, origin); }
         public void Apply(QuotaView view, OverlaySettings settings, DateTimeOffset now)
@@ -93,35 +160,27 @@ namespace CodexUsageOverlay
             var colors = Palette.Resolve(settings);
             if (colors != appliedPalette)
             {
-                appliedPalette = colors; Resources["Ink"] = colors.Text; Resources["Muted"] = colors.Muted; Resources["Line"] = colors.ControlOutline;
+                appliedPalette = colors; Resources["Ink"] = colors.Text; Resources["Muted"] = colors.Muted; Resources["Line"] = colors.ControlOutline; Resources["Hover"] = colors.Hover;
                 backdrop.Apply(colors.Dark, colors.Background, !colors.CustomBackground); PaintSurface(colors);
             }
-            remaining.Text = PresentationText.Percent(view, FiveHour);
+            five.Apply(view, settings, colors, now); weekly.Apply(view, settings, colors, now);
             status.Text = view == null || view.State == DisplayState.Loading ? "Checking" : view.State == DisplayState.Retry ? "Retrying" : view.State == DisplayState.SignInNeeded ? "Sign in" : view.State == DisplayState.SourceUnknown ? "Unavailable" : view.State.ToString();
+            status.Visibility = view != null && view.State == DisplayState.Current ? Visibility.Collapsed : Visibility.Visible;
             var snapshot = view == null ? null : view.Current ?? view.LastKnown;
             warning.Text = view != null && view.State != DisplayState.Current ? view.Status ?? QuotaPolicy.Label(view.State) : "";
             if (snapshot == null)
             {
-                reset.Text = "Reset time unavailable"; resetDate.Text = "Waiting for a successful check"; checkedAt.Text = "Waiting for usage data";
+                checkedAt.Text = "Waiting for usage data";
             }
             else
             {
-                var window = FiveHour ? snapshot.FiveHour : snapshot.Weekly;
-                if (window.ResetsAt.HasValue)
-                {
-                    TimeSpan wait = window.ResetsAt.Value - now;
-                    reset.Text = wait.TotalSeconds > 0 ? "In " + (int)wait.TotalHours + "h " + wait.Minutes + "m" : "Awaiting confirmation";
-                    resetDate.Text = window.ResetsAt.Value.ToLocalTime().ToString("ddd d MMM yyyy, h:mm tt", CultureInfo.CurrentCulture) + " · Local time";
-                }
-                else { reset.Text = "Reset time unavailable"; resetDate.Text = "No reset time was provided"; }
                 int age = Math.Max(0, (int)(now - snapshot.CheckedAt).TotalSeconds);
                 checkedAt.Text = "Updated " + (age < 60 ? age + "s" : age / 60 + "m") + " ago";
-                if (view.Current == null && window.RemainingPercent.HasValue) warning.Text += " · Last known " + Math.Round(window.RemainingPercent.Value) + "% remaining";
             }
             warning.Visibility = warning.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             creditsCount.Text = PresentationText.ResetCreditsCount(view, now);
             ApplyCredits(view, now);
-            System.Windows.Automation.AutomationProperties.SetName(border, PresentationText.Details(view, FiveHour, now));
+            System.Windows.Automation.AutomationProperties.SetName(border, PresentationText.CombinedDetails(view, now));
         }
         void ApplyCredits(QuotaView view, DateTimeOffset now)
         {
@@ -130,7 +189,6 @@ namespace CodexUsageOverlay
             if (key == expiryKey) return; expiryKey = key; creditsRows.Children.Clear();
             var entries = PresentationText.ResetCreditEntries(view, now);
             bool hasDates = entries != null && entries.Length > 0;
-            expiryCaption.Visibility = hasDates ? Visibility.Visible : Visibility.Collapsed;
             if (!hasDates)
             {
                 var empty = Muted(description, 11); empty.Margin = new Thickness(0, 10, 0, 10); creditsRows.Children.Add(empty);
@@ -140,14 +198,13 @@ namespace CodexUsageOverlay
                 for (int i = 0; i < entries.Length; i++)
                 {
                     var credit = entries[i];
-                    if (i > 0) { var separator = new Border { Height = .65 }; separator.SetResourceReference(Border.BackgroundProperty, "Line"); creditsRows.Children.Add(separator); }
-                    var row = Columns(); row.Margin = new Thickness(0, 9, 0, 9);
+                    var row = Columns(); row.Margin = new Thickness(0, 4, 0, 4);
                     bool dated = credit.ExpiryKnown && credit.ExpiresAt.HasValue;
-                    var date = Label(dated ? credit.ExpiresAt.Value.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture) : credit.ExpiryKnown ? "No expiry" : "Expiry unavailable", 12, FontWeights.Medium);
+                    var date = Muted(dated ? "Expires " + credit.ExpiresAt.Value.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture) : credit.ExpiryKnown ? "No expiry" : "Expiry unavailable", 13);
                     row.Children.Add(date);
                     if (dated)
                     {
-                        var time = Muted(credit.ExpiresAt.Value.ToLocalTime().ToString("h:mm tt", CultureInfo.CurrentCulture), 12); time.Margin = new Thickness(10, 0, 0, 0); Grid.SetColumn(time, 1); row.Children.Add(time);
+                        var time = Muted(credit.ExpiresAt.Value.ToLocalTime().ToString("h:mm tt", CultureInfo.CurrentCulture), 13); time.Margin = new Thickness(10, 0, 0, 0); Grid.SetColumn(time, 1); row.Children.Add(time);
                     }
                     creditsRows.Children.Add(row);
                 }

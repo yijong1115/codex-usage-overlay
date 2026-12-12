@@ -26,7 +26,7 @@ namespace CodexUsageOverlay.Tests
         {
             string suite = args.Length > 0 ? args[0] : "";
             if (suite == "--probe") { NativeMethods.SetProcessDpiAwarenessContext(new IntPtr(-4)); Console.WriteLine(new JavaScriptSerializer().Serialize(WindowTracker.Probe())); return 0; }
-            if (suite == "--render-card") return VisualQA.RenderCard(args.Length > 1 ? args[1] : "Light");
+            if (suite == "--render-card") return VisualQA.RenderCard(args.Length > 1 ? args[1] : "Light", args.Length > 2 ? args[2] : "Expanded");
             if (suite == "--render-settings") return VisualQA.RenderSettings(args.Length > 1 ? args[1] : "Image", args.Length > 2 ? args[2] : "Light");
             if (suite == "--render-details") return VisualQA.RenderDetails(args.Length > 1 ? args[1] : "Light");
             if (suite == "--probe-overlay") return OverlayNativeProbe.Run();

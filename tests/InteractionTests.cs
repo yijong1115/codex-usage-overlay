@@ -37,6 +37,58 @@ namespace CodexUsageOverlay.Tests
             image.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(1, settings); Assert.Equal(0, details); card.Close();
         }
+        [Case("Interaction")] public static void CompactMascotTogglesDetailsAndRestoresSettingsShortcutAfterExpansion()
+        {
+            var card = Card(); int settings = 0, details = 0;
+            card.ImageSettingsRequested += delegate { settings++; };
+            card.DetailsRequested += delegate { details++; };
+            var image = Find<Button>(card, "ImageSettingsButton");
+            var ring = Find<Button>(card, "WeeklyUsageButton");
+            var options = new OverlaySettings { ImageMode = "None", DisplayMode = "Always compact" };
+            card.Apply(null, options, new PlacementResult { Compact = true, TitleBar = true });
+            Assert.True(card.Compact && image.Visibility == Visibility.Visible && ring.Visibility == Visibility.Collapsed, "Hidden image removed the only control");
+            image.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Assert.Equal(1, details); Assert.Equal(0, settings);
+            card.Apply(null, options, new PlacementResult { TitleBar = true });
+            Assert.True(!card.Compact && image.Visibility == Visibility.Collapsed && ring.Visibility == Visibility.Visible, "Expanded layout lost rings");
+            options.ImageMode = "Cat";
+            card.Apply(null, options, new PlacementResult { TitleBar = true });
+            image.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Assert.Equal(1, settings); Assert.Equal(1, details);
+            card.Close();
+        }
+        [Case("Interaction")] public static void NativeLayoutTracksExpandedCompactAndFloatingHitTargets()
+        {
+            var card = Card();
+            var target = new TargetState { Verified = true, Visible = true, MainWindow = true, Foreground = true,
+                ClientPixels = new Rect(-10000, -10000, 1200, 700) };
+            var settings = new OverlaySettings();
+            var snapshot = new QuotaSnapshot { CheckedAt = DateTimeOffset.UtcNow };
+            snapshot.FiveHour.RemainingPercent = snapshot.Weekly.RemainingPercent = 100;
+            var view = QuotaPolicy.Project(snapshot, DisplayState.Current, snapshot.CheckedAt);
+            var image = Find<Button>(card, "ImageSettingsButton");
+            var ring = Find<Button>(card, "FiveHourUsageButton");
+            var week = Find<Button>(card, "WeeklyUsageButton");
+            Func<FrameworkElement, Point> center = element => element.TranslatePoint(new Point(element.ActualWidth / 2, element.ActualHeight / 2), card);
+            try
+            {
+                foreach (int width in new[] { 1200, 600, 1200 })
+                {
+                    target.ClientPixels = new Rect(-10000, -10000, width, 700);
+                    var placement = PlacementPolicy.Calculate(target, settings, false);
+                    card.Apply(view, settings, placement); card.UpdateLayout();
+                    Assert.Equal(placement.Compact, card.IsUsageTrigger(center(image)));
+                    Assert.Equal(placement.Compact, !ring.IsVisible);
+                    if (placement.Compact) continue;
+                    Assert.True(card.IsUsageTrigger(center(ring)) && card.IsUsageTrigger(center(week)), "Usage trigger missed a ring");
+                    Assert.True(center(week).X > center(ring).X && Math.Abs(center(week).Y - center(ring).Y) < 1, "Expected a horizontal bar");
+                    Assert.True(AutomationProperties.GetName(week).Contains("100%"), "Missing readable maximum value");
+                }
+                settings.Position = "Floating card";
+                card.Apply(view, settings, PlacementPolicy.Calculate(target, settings, false)); card.UpdateLayout();
+                Assert.True(center(week).Y > center(ring).Y, "Floating card did not return to vertical layout");
+                Assert.True(card.IsUsageTrigger(center(week)), "Floating weekly ring is unreachable");
+            }
+            finally { card.Close(); }
+        }
         [Case("Interaction")] public static void RingHoverDoesNothingButClickRequestsDetails()
         {
             var card = Card(); int count = 0; bool selected = false;

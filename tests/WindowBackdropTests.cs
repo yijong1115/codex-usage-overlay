@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -21,6 +22,44 @@ namespace CodexUsageOverlay.Tests
             Assert.True(!WindowBackdrop.AllowsNative(new Version(10, 0, 26200), true, false, false, true, false), "Windows transparency preference was ignored");
             Assert.True(!WindowBackdrop.AllowsNative(new Version(10, 0, 26200), true, false, true, false, false), "Explicitly disabled backdrop was enabled");
             Assert.True(!WindowBackdrop.AllowsNative(new Version(10, 0, 26200), true, false, true, true, true), "Layered window was sent an incompatible backdrop");
+        }
+        [Case("Backdrop")] public static void TitleBarHasOnePillWithTransparentCornersAndNoWindowFrame()
+        {
+            var card = new OverlayWindow(AppDomain.CurrentDomain.BaseDirectory);
+            var target = new TargetState { Verified = true, Visible = true, MainWindow = true, Foreground = true };
+            var settings = new OverlaySettings { ImageMode = "None" };
+            var view = new QuotaView { State = DisplayState.Loading, Status = "Checking usage" };
+            try
+            {
+                foreach (string theme in new[] { "Light", "Dark" })
+                foreach (int width in new[] { 1200, 600 })
+                {
+                    settings.Theme = theme;
+                    settings.BackgroundColor = width == 600 ? "#303030" : "Auto";
+                    target.ClientPixels = new Rect(-10000, -10000, width, 700);
+                    var placement = PlacementPolicy.Calculate(target, settings, false);
+                    card.Apply(view, settings, placement); card.UpdateLayout();
+                    var handle = new WindowInteropHelper(card).Handle;
+                    Assert.True(card.AllowsTransparency && (GetWindowLongPtr(handle, -20).ToInt64() & 0x80000) != 0,
+                        "The widget must retain per-pixel transparency instead of a framed acrylic window");
+                    Assert.Equal((byte)0, ((SolidColorBrush)card.Background).Color.A);
+                    Assert.Equal((byte)0, HwndSource.FromHwnd(handle).CompositionTarget.BackgroundColor.A);
+                    var pill = (Border)card.Content;
+                    Assert.True(pill.Effect == null && card.Effect == null, "The widget should not cast a shadow");
+                    Assert.Equal(placement.HeightDip / 2, pill.CornerRadius.TopLeft);
+                    int w = (int)placement.WidthDip, h = (int)placement.HeightDip;
+                    var bitmap = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                    bitmap.Render(pill);
+                    byte[] pixels = new byte[w * h * 4];
+                    bitmap.CopyPixels(pixels, w * 4, 0);
+                    Func<int, int, byte> alpha = (x, y) => pixels[(y * w + x) * 4 + 3];
+                    foreach (int x in new[] { 2, w - 3 })
+                    foreach (int y in new[] { 2, h - 3 })
+                        Assert.Equal((byte)0, alpha(x, y));
+                    Assert.True(alpha(w / 2, h / 2) > 190, "Missing pill fill");
+                }
+            }
+            finally { card.Close(); }
         }
         [Case("Backdrop")] public static void DisabledBackdropPaintsOpaqueFallbackAndPreservesWindowBehaviour()
         {

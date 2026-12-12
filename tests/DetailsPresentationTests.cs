@@ -39,6 +39,33 @@ namespace CodexUsageOverlay.Tests
             }
             return null;
         }
+        [Case("Presentation")] public static void BothAllowancesShareOnePanelAndSettingsShortcut()
+        {
+            var now = DateTimeOffset.UtcNow;
+            var snapshot = new QuotaSnapshot { CheckedAt = now };
+            snapshot.FiveHour.RemainingPercent = 100; snapshot.Weekly.RemainingPercent = 27;
+            snapshot.FiveHour.ResetsAt = now.AddSeconds(30); snapshot.Weekly.ResetsAt = now.AddHours(72);
+            foreach (bool five in new[] { true, false })
+            {
+                var popup = new DetailsWindow(five);
+                try
+                {
+                    popup.Apply(QuotaPolicy.Project(snapshot, DisplayState.Current, now), new OverlaySettings(), now);
+                    Assert.Equal("100%", Find(popup, "DetailsRemaining").Text);
+                    Assert.Equal("27%", Find(popup, "DetailsWeeklyRemaining").Text);
+                    Assert.True(Find(popup, "DetailsWeeklyReset").Text.Contains("3d"), "Weekly reset missing");
+                    Assert.True(Find(popup, "DetailsReset").Text.Contains("1m"), "Sub-minute countdown missing");
+                    string accessible = AutomationProperties.GetName((DependencyObject)popup.Content);
+                    Assert.True(accessible.Contains("Weekly") && accessible.Contains("Five-hour") && accessible.Contains("27%"), "Missing accessible allowance");
+                    bool requested = false; popup.SettingsRequested += delegate { requested = true; };
+                    ((Button)FindElement(popup, "DetailsSettings")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.True(requested, "Settings button is disconnected");
+                    popup.Apply(QuotaPolicy.Project(snapshot, DisplayState.SourceUnknown, now), new OverlaySettings(), now);
+                    Assert.Equal("—", Find(popup, "DetailsWeeklyRemaining").Text);
+                }
+                finally { popup.Close(); }
+            }
+        }
         [Case("Presentation")] public static void DetailsReplaceAccountLabelsWithResetAvailability()
         {
             DateTimeOffset now = new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero);

@@ -128,7 +128,7 @@ namespace CodexUsageOverlay
             };
             overlay.RepositionFinished += delegate { try { SettingsStore.Save(project, settings); } catch { tray.Notify("The position could not be saved. Check folder permissions."); } };
             tray.Details += delegate { ShowDetails(true); }; tray.Settings += OpenSettings; tray.Refresh += reader.RefreshNow;
-            tray.Reposition += Reposition; tray.Restore += delegate { settings.ResetPosition(); try { SettingsStore.Save(project, settings); } catch { tray.Notify("The position could not be saved."); } Render(); };
+            tray.Reposition += Reposition; tray.Restore += delegate { overlay.Repositioning = false; settings.ResetPosition(); try { SettingsStore.Save(project, settings); } catch { tray.Notify("The position could not be saved."); } Render(); };
             tray.TogglePause += TogglePause; tray.Quit += Quit;
             tray.Uninstall += delegate
             {
@@ -164,10 +164,11 @@ namespace CodexUsageOverlay
             bool own = OwnForeground(); var placement = PlacementPolicy.Calculate(tracker.Current, settings, own);
             reader.SetActive(!paused && placement.Show);
             if (paused || view.State == DisplayState.SignInNeeded || view.State == DisplayState.SourceUnknown) placement.Show = false;
+            if (details != null && (!placement.Show || placement.Compact != overlay.Compact)) detailPopups.Close();
             overlay.Apply(view, settings, placement);
             if (details != null)
             {
-                if (!placement.Show) detailPopups.Close(); else { details.Apply(view, settings, DateTimeOffset.UtcNow); PositionDetails(details, placement); }
+                details.Apply(view, settings, DateTimeOffset.UtcNow); PositionDetails(details, placement);
             }
             if (DateTime.UtcNow >= nextStartupCheck)
             {
@@ -194,14 +195,21 @@ namespace CodexUsageOverlay
             tracker.Reconcile(); var target = tracker.Current;
             if (!target.Verified) { tray.Notify("Open the Codex main window first."); return; }
             if (NativeMethods.IsIconic(target.Hwnd)) NativeMethods.ShowWindow(target.Hwnd, 9);
-            NativeMethods.SetForegroundWindow(target.Hwnd); paused = false; overlay.Repositioning = true; tracker.Reconcile(); Render();
+            detailPopups.Close();
+            NativeMethods.SetForegroundWindow(target.Hwnd); paused = false;
+            settings.Position = "Floating card";
+            // Keep a previously saved floating position reachable on a smaller monitor.
+            settings.OffsetXDip = Math.Max(0, Math.Min(settings.OffsetXDip, target.ClientPixels.Width / target.DpiScale - settings.WidthDip));
+            settings.OffsetBottomDip = Math.Max(0, Math.Min(settings.OffsetBottomDip, target.ClientPixels.Height / target.DpiScale - settings.HeightDip));
+            overlay.Repositioning = true; tracker.Reconcile(); Render();
             tray.Notify("Drag the usage card to a clear spot. Release to save the position.");
         }
         void OpenSettings() { OpenSettings("Appearance"); }
         void OpenSettings(string section)
         {
-            if (preferences != null) { preferences.SelectSection(section); preferences.Activate(); return; }
             detailPopups.Close();
+            overlay.Repositioning = false;
+            if (preferences != null) { preferences.SelectSection(section); preferences.Activate(); return; }
             BringTarget();
             preferences = new SettingsWindow(project, settings, section);
             preferences.PreviewRequested += delegate(OverlaySettings value) { settings = value.Copy(); Render(); };
@@ -213,43 +221,49 @@ namespace CodexUsageOverlay
         void ShowDetails(bool five)
         {
             if (overlay.Repositioning) return;
+            if (details != null && details.FiveHour == five) { detailPopups.Close(); return; }
             BringTarget(); detailPopups.Toggle(five);
         }
         bool IsUsageTrigger(Point screenPoint)
         {
             if (overlay == null || !overlay.IsVisible) return false;
-            DependencyObject element = overlay.InputHitTest(overlay.PointFromScreen(screenPoint)) as DependencyObject;
-            while (element != null)
-            {
-                string id = System.Windows.Automation.AutomationProperties.GetAutomationId(element);
-                if (id == "FiveHourUsageButton" || id == "WeeklyUsageButton") return true;
-                element = element is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
-            }
-            return false;
+            return overlay.IsUsageTrigger(overlay.PointFromScreen(screenPoint));
         }
         DetailsWindow CreateDetails(bool five)
         {
             var placement = PlacementPolicy.Calculate(tracker.Current, settings, OwnForeground());
             if (!placement.Show || !overlay.IsVisible) { tray.Notify("Usage details are not available yet. Try Refresh now."); return null; }
-            var popup = new DetailsWindow(five);
+            var popup = new DetailsWindow(five, placement.Compact);
+            popup.SettingsRequested += delegate { OpenSettings("Image"); };
             popup.Owner = overlay; popup.Apply(view, settings, DateTimeOffset.UtcNow);
-            PositionDetails(popup, placement); popup.Show();
-            double anchorY = placement.BoundsPixels.Top / tracker.Current.DpiScale + settings.HeightDip * (five ? .36 : .73);
-            popup.AnimateFrom(new Point(popup.Left > placement.BoundsPixels.Left / tracker.Current.DpiScale ? 0 : 1, Math.Max(0, Math.Min(1, (anchorY - popup.Top) / Math.Max(1, popup.ActualHeight)))));
+            PositionDetails(popup, placement); popup.Show(); PositionDetails(popup, placement);
+            popup.AnimateFrom(placement.TitleBar ? new Point(.5, 0) : new Point(popup.Left > placement.BoundsPixels.Left / tracker.Current.DpiScale ? 0 : 1, .2));
             return popup;
         }
         void PositionDetails(DetailsWindow popup, PlacementResult placement)
         {
-            var work = System.Windows.Forms.Screen.FromHandle(tracker.Current.Hwnd).WorkingArea;
+            var work = System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(overlay).Handle).WorkingArea;
             double scale = tracker.Current.DpiScale;
             double left = work.Left / scale + 8, top = work.Top / scale + 8, right = work.Right / scale - 8, bottom = work.Bottom / scale - 8;
-            popup.Width = Math.Max(1, Math.Min(310, right - left)); popup.MaxHeight = Math.Max(1, Math.Min(480, bottom - top));
+            if (placement.TitleBar)
+            {
+                top = Math.Max(top, placement.BoundsPixels.Bottom / scale + 8);
+                bottom = Math.Min(bottom, tracker.Current.ClientPixels.Bottom / scale - 8);
+            }
+            popup.Width = Math.Max(1, Math.Min(332, right - left)); popup.MaxHeight = Math.Max(1, Math.Min(520, bottom - top));
             var content = (FrameworkElement)popup.Content; content.Measure(new Size(popup.Width, popup.MaxHeight));
             double height = Math.Min(popup.MaxHeight, content.DesiredSize.Height);
-            double desiredLeft = placement.BoundsPixels.Right / scale + 8;
-            if (desiredLeft + popup.Width > right) desiredLeft = placement.BoundsPixels.Left / scale - popup.Width - 8;
-            popup.Left = Math.Max(left, Math.Min(right - popup.Width, desiredLeft));
-            popup.Top = Math.Max(top, Math.Min(bottom - height, placement.BoundsPixels.Top / scale));
+            var position = PlacementPolicy.DetailsOrigin(placement, scale, new Rect(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top)), new Size(popup.Width, height));
+            if (!popup.IsVisible) { popup.Left = position.X; popup.Top = position.Y; }
+            else
+            {
+                // WPF's absolute Left/Top coordinates can be scaled against the previous monitor.
+                IntPtr hwnd = new WindowInteropHelper(popup).Handle;
+                Rect actual = NativeMethods.ClientBounds(hwnd);
+                int x = (int)Math.Round(position.X * scale), y = (int)Math.Round(position.Y * scale);
+                if (actual.Left != x || actual.Top != y)
+                    NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, 0x0010 | 0x0004 | 0x0001);
+            }
         }
         void Quit() { if (!shuttingDown) Shutdown(); }
         protected override void OnExit(ExitEventArgs e)

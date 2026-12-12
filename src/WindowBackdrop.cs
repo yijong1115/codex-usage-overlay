@@ -26,6 +26,7 @@ namespace CodexUsageOverlay
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
         readonly Window window;
         readonly Action<bool> activeChanged;
+        readonly bool tintOnly;
         readonly Version os;
         HwndSource source;
         IntPtr handle;
@@ -33,18 +34,19 @@ namespace CodexUsageOverlay
         Brush fallback = Brushes.White;
         string appliedKey;
         public bool IsActive { get; private set; }
-        public static WindowBackdrop Attach(Window window, Action<bool> activeChanged)
+        public static WindowBackdrop Attach(Window window, Action<bool> activeChanged, bool tintOnly = false)
         {
             if (window == null) throw new ArgumentNullException("window");
-            return new WindowBackdrop(window, activeChanged);
+            return new WindowBackdrop(window, activeChanged, tintOnly);
         }
-        WindowBackdrop(Window target, Action<bool> changed)
+        WindowBackdrop(Window target, Action<bool> changed, bool tintOnly)
         {
-            window = target; activeChanged = changed; os = ReadVersion();
+            window = target; activeChanged = changed; this.tintOnly = tintOnly;
+            if (!tintOnly) os = ReadVersion();
             ReadPreferences();
             // AllowsTransparency is immutable once the native HWND is created.
             // Keep the original layered fallback on systems without this API.
-            if (IsSupported(os) && composition && new WindowInteropHelper(window).Handle == IntPtr.Zero)
+            if (!tintOnly && IsSupported(os) && composition && new WindowInteropHelper(window).Handle == IntPtr.Zero)
                 window.AllowsTransparency = false;
             window.SourceInitialized += OnSourceInitialized;
             window.Closed += OnClosed;
@@ -120,6 +122,14 @@ namespace CodexUsageOverlay
         {
             if (disposed) return;
             bool highContrast = SystemParameters.HighContrast;
+            // A native acrylic frame adds its own corners and drop shadow. For
+            // the widget, paint only the WPF pill, even when its fill is solid.
+            if (tintOnly)
+            {
+                IsActive = requested && composition && transparency && !highContrast;
+                if (activeChanged != null) activeChanged(IsActive);
+                return;
+            }
             Brush effectiveFallback = highContrast ? Opaque(SystemColors.WindowBrush, dark) : fallback;
             bool useNative = AllowsNative(os, composition, highContrast, transparency, requested, window.AllowsTransparency) && !nativeFailed;
             string key = useNative + "|" + dark + "|" + highContrast + "|" + effectiveFallback.ToString() + "|" + handle;

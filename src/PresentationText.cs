@@ -14,6 +14,10 @@ namespace CodexUsageOverlay
             return remaining.HasValue ? Math.Round(remaining.Value, MidpointRounding.AwayFromZero).ToString(CultureInfo.CurrentCulture) + "%" : "—";
         }
         public static string Details(QuotaView view, bool fiveHour, DateTimeOffset now)
+        { return Details(view, fiveHour, now, true); }
+        public static string CombinedDetails(QuotaView view, DateTimeOffset now)
+        { return Details(view, true, now, false) + "\n" + Details(view, false, now, true); }
+        static string Details(QuotaView view, bool fiveHour, DateTimeOffset now, bool includeCredits)
         {
             string title = fiveHour ? "Five-hour allowance" : "Weekly allowance";
             if (view == null) return title + "\nChecking usage…";
@@ -29,15 +33,24 @@ namespace CodexUsageOverlay
                 {
                     text.Append("Resets ").Append(window.ResetsAt.Value.ToLocalTime().ToString("ddd d MMM, h:mm tt", CultureInfo.CurrentCulture)).Append(" (local)\n");
                     TimeSpan wait = window.ResetsAt.Value - now;
-                    text.Append(wait.TotalSeconds > 0 ? "In " + (int)wait.TotalHours + "h " + wait.Minutes + "m" : "Awaiting confirmation of reset").Append("\n");
+                    text.Append(wait.TotalSeconds > 0 ? "In " + Countdown(wait) : "Awaiting confirmation of reset").Append("\n");
                 }
                 else text.Append("Reset time unavailable\n");
                 text.Append("Last check: ").Append(snapshot.CheckedAt.ToLocalTime().ToString("h:mm:ss tt", CultureInfo.CurrentCulture));
                 text.Append(" · ").Append(Math.Max(0, (int)(now - snapshot.CheckedAt).TotalSeconds)).Append("s ago\n\n");
             }
             else text.Append("Open Codex or use Refresh now.\n");
-            text.Append("Usage limit resets\n").Append(ResetCreditsCount(view, now)).Append("\n").Append(ResetCreditsExpiry(view, now));
+            if (includeCredits) text.Append("Usage limit resets\n").Append(ResetCreditsCount(view, now)).Append("\n").Append(ResetCreditsExpiry(view, now));
             return text.ToString();
+        }
+        internal static string Countdown(TimeSpan wait)
+        {
+            long minutes = Math.Max(1L, (long)Math.Ceiling(wait.TotalMinutes));
+            long days = minutes / 1440, hours = (minutes / 60) % 24;
+            string result = days > 0 ? days + "d " : "";
+            if (hours > 0) result += hours + "h ";
+            if (minutes % 60 != 0) result += minutes % 60 + "m";
+            return result.TrimEnd();
         }
         static ResetCreditsSummary CurrentCredits(QuotaView view, DateTimeOffset now)
         {

@@ -1,10 +1,14 @@
 # Verification and limitations
 
-## v1.1.0 release checks
+## v1.2.0 · 12 December 2026
 
-The current release passes **84 dependency-free tests** on Windows 11 x64 with .NET Framework 4.8.1. Coverage includes the quota/account identity boundary, reset availability and expiry dates, structured popup states, outside-click cleanup, native glass eligibility/fallback, text contrast, settings/startup ownership, fresh default placement and preservation of saved custom positions. Fresh installs and both position-reset actions share defaults of 6.4 logical pixels from the left and a 146.4 logical-pixel bottom gap. Tests do not change the user's saved settings or Windows startup entry.
+The Windows 11 x64 build passed **96 tests** with .NET Framework 4.8.1. Settings checks cover the sample preview, colour validation, layout-specific controls, paging and Save access at minimum window size. The title-bar test checks that the expanded and compact widget retain a transparent window and clear corner pixels in light and dark mode. Native acrylic remains available for details and Settings. Other coverage includes title-bar clearance, automatic resizing, per-monitor scaling calculations, compact mascot clicks, native WPF hit testing, both allowances in one panel, settings preview and cancellation, and loading an older settings file without changing it. The layouts use estimated menu widths for the current desktop design. The tests do not certify every Codex zoom level or monitor combination.
 
-The portable download includes only the app, default art, licence and public documentation/screenshots. Each release receives a separate source/archive privacy check and a SHA-256 checksum. Earlier native and interaction checks below describe the evidence and its limits; the release does not claim physical testing on every Windows/display configuration.
+The portable ZIP includes the executable, its configuration, the launcher, the bundled cat, licence, README, privacy notes, this document and eight sample images. Each release receives a separate source and archive privacy check and a SHA-256 checksum.
+
+### Previous release · v1.1.0
+
+Version 1.1.0 passed **84 dependency-free tests** on Windows 11 x64 with .NET Framework 4.8.1. Coverage includes the quota/account identity boundary, reset availability and expiry dates, structured popup states, outside-click cleanup, native glass eligibility/fallback, text contrast, settings/startup ownership, fresh default placement and preservation of saved custom positions. That version used a vertical layout with defaults of 6.4 logical pixels from the left and a 146.4 logical-pixel bottom gap. Tests do not change the user's saved settings or Windows startup entry.
 
 ## Earlier verification
 
@@ -25,6 +29,19 @@ Window layout/zoom changes may need recalibration. The selected desktop account 
 ```powershell
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\run-tests.ps1
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1
+```
+
+To reproduce the documentation images, run these commands after the tests. Output goes to `out`. The examples use the bundled image, sample percentages and synthetic reset dates. The visual checks cover the widget content, excluding the native Windows title bar and desktop blur.
+
+```powershell
+.\out\OverlayTests.exe --render-card Light
+.\out\OverlayTests.exe --render-card Dark
+.\out\OverlayTests.exe --render-card Light Compact
+.\out\OverlayTests.exe --render-card Light Floating
+.\out\OverlayTests.exe --render-settings Appearance Dark
+.\out\OverlayTests.exe --render-settings Image Light
+.\out\OverlayTests.exe --render-settings Position Light
+.\out\OverlayTests.exe --render-details Light
 ```
 
 The tests use synthetic accounts and project-local fixtures. They do not sign in, log out, make model requests or alter real Windows startup entries. Native probes are opt-in commands, separate from the normal test suite.

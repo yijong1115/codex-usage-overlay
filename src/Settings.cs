@@ -21,6 +21,8 @@ namespace CodexUsageOverlay
         public string BackgroundColor { get; set; }
         public string TextColor { get; set; }
         public string SizePreset { get; set; }
+        public string Position { get; set; }
+        public string DisplayMode { get; set; }
         public double WidthDip { get; set; }
         public double HeightDip { get; set; }
         public double OffsetXDip { get; set; }
@@ -32,16 +34,18 @@ namespace CodexUsageOverlay
             Theme = "System"; FiveHourColor = "#15875E"; WeeklyColor = "#376CC5";
             AutomaticRingColours = true; HighRemainingColor = "#15875E"; MediumRemainingColor = "#D1A000"; LowRemainingColor = "#D94B47";
             BackgroundColor = "Auto"; TextColor = "Auto"; SizePreset = "Slim";
-            WidthDip = 44; HeightDip = 152; ResetPosition();
+            WidthDip = 44; HeightDip = 152;
+            OffsetXDip = DefaultOffsetXDip; OffsetBottomDip = DefaultOffsetBottomDip;
+            DisplayMode = "Automatic"; ResetPosition();
             ImageMode = "Cat"; ImagePath = "";
         }
         public OverlaySettings Copy() { return (OverlaySettings)MemberwiseClone(); }
-        public void ResetPosition() { OffsetXDip = DefaultOffsetXDip; OffsetBottomDip = DefaultOffsetBottomDip; }
+        public void ResetPosition() { Position = "Title bar"; }
     }
     public static class SettingsStore
     {
         static bool Finite(double n) { return !double.IsNaN(n) && !double.IsInfinity(n); }
-        static bool Color(string s, bool auto) { return (auto && s == "Auto") || (s != null && Regex.IsMatch(s, "^#[0-9a-fA-F]{6}$")); }
+        internal static bool Color(string s, bool auto) { return (auto && s == "Auto") || (s != null && Regex.IsMatch(s, "^#[0-9a-fA-F]{6}$")); }
         public static bool Validate(OverlaySettings s)
         {
             if (s == null || (s.Theme != "System" && s.Theme != "Light" && s.Theme != "Dark") || !Color(s.FiveHourColor, false) || !Color(s.WeeklyColor, false) || !Color(s.BackgroundColor, true) || !Color(s.TextColor, true)) return false;
@@ -49,6 +53,8 @@ namespace CodexUsageOverlay
             if (!Finite(s.WidthDip) || !Finite(s.HeightDip) || s.WidthDip < 36 || s.WidthDip > 120 || s.HeightDip < 128 || s.HeightDip > 320) return false;
             if (!Finite(s.OffsetXDip) || !Finite(s.OffsetBottomDip) || s.OffsetXDip < 0 || s.OffsetXDip > 10000 || s.OffsetBottomDip < 0 || s.OffsetBottomDip > 10000) return false;
             if (s.SizePreset != "Slim" && s.SizePreset != "Readable" && s.SizePreset != "Custom") return false;
+            if (s.Position != "Title bar" && s.Position != "Floating card") return false;
+            if (s.DisplayMode != "Automatic" && s.DisplayMode != "Always expanded" && s.DisplayMode != "Always compact") return false;
             if (s.ImageMode != "Cat" && s.ImageMode != "None" && s.ImageMode != "Built-in" && s.ImageMode != "Custom") return false;
             if (s.ImageMode == "Custom" && !SafeRelativeImage(s.ImagePath)) return false;
             return true;
